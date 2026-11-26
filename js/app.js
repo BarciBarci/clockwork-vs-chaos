@@ -1318,32 +1318,49 @@
       throw new Error('Grid mismatch (expected ' + BOARD * BOARD + ' fields).');
     }
 
+    /* Files can come from anywhere: an older build without a stock limit, a
+       hand-edited file, another player's scenario. Whatever they say, the board
+       never holds more copies of a piece than the box contains. */
     var seenTiles = {};
+    var loaded = {};
+    var dropped = 0;
     state.board = data.board.map(function (rec) {
       if (!rec) return null;
       if (!SW.tileById(rec.tileId)) throw new Error('Unknown tile: ' + rec.tileId);
       if (seenTiles[rec.tileId]) return null;
       seenTiles[rec.tileId] = true;
+      var loadedBefore = {};
+      var pieces = [];
+      (rec.pieces || []).forEach(function (p) {
+        if (!SW.PIECES[p.type]) return;
+        var f = SW.PIECES[p.type];
+        var r = ((p.rot | 0) % 4 + 4) % 4;
+        var fw = (r % 2) ? f.h : f.w;
+        var fh = (r % 2) ? f.w : f.h;
+        var placed = (loaded[p.type] || 0) + (loadedBefore[p.type] || 0);
+        if (placed >= pieceLimit(p.type)) {
+          dropped += 1;
+          return;
+        }
+        loadedBefore[p.type] = (loadedBefore[p.type] || 0) + 1;
+        pieces.push({
+          type: p.type,
+          x: Math.min(SW.GRID - fw, Math.max(0, p.x | 0)),
+          y: Math.min(SW.GRID - fh, Math.max(0, p.y | 0)),
+          rot: r
+        });
+      });
+      Object.keys(loadedBefore).forEach(function (type) {
+        loaded[type] = (loaded[type] || 0) + loadedBefore[type];
+      });
       return {
         tileId: rec.tileId,
         rot: ((rec.rot | 0) % 4 + 4) % 4,
         face: rec.face === 'back' ? 'back' : 'front',
-        pieces: (rec.pieces || []).filter(function (p) {
-          return SW.PIECES[p.type];
-        }).map(function (p) {
-          var f = SW.PIECES[p.type];
-          var r = ((p.rot | 0) % 4 + 4) % 4;
-          var fw = (r % 2) ? f.h : f.w;
-          var fh = (r % 2) ? f.w : f.h;
-          return {
-            type: p.type,
-            x: Math.min(SW.GRID - fw, Math.max(0, p.x | 0)),
-            y: Math.min(SW.GRID - fh, Math.max(0, p.y | 0)),
-            rot: r
-          };
-        })
+        pieces: pieces
       };
     });
+
 
     state.meta.title = data.title || '';
     state.meta.author = data.author || '';
@@ -1370,6 +1387,7 @@
     syncMetaUI();
 
     renderBoard();
+    return { dropped: dropped };
   }
 
   /* --------------------------------------------------------------- buttons -- */
@@ -1415,8 +1433,12 @@
     var reader = new FileReader();
     reader.onload = function () {
       try {
-        importScenario(JSON.parse(String(reader.result)));
-        toast('Scenario loaded.');
+        var info = importScenario(JSON.parse(String(reader.result)));
+        toast(info.dropped
+          ? 'Scenario loaded — ' + info.dropped +
+            (info.dropped === 1 ? ' extra piece was' : ' extra pieces were') +
+            ' left out (box stock).'
+          : 'Scenario loaded.');
       } catch (error) {
         toast('Load failed: ' + error.message);
       }

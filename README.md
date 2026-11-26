@@ -115,6 +115,12 @@ lässt sich dort in einer Zeile ändern. Bei mehreren Kopien (Gear Ring, Player
 Mech, Crystal Shard) zeigt der Knopf die Restmenge; ist sie bei 0, wird er
 abgedunkelt und mit ✓ markiert.
 
+Die Grenze gilt nicht nur beim Setzen, sondern auch beim **Laden**: Eine Datei
+aus einer älteren Fassung, aus fremder Hand oder von Hand bearbeitet kann mehr
+Pieces enthalten, als die Schachtel hergibt. `importScenario()` in `js/app.js`
+prüft jede Kopie gegen `max` und lässt Überzähliges weg; der Hinweis danach
+nennt die Anzahl.
+
 Pieces werden in der Zelle platziert, auf die der Zeiger zeigt. Bei gedrehtem
 Tile rechnet der Editor die Klickposition in den Plattenraum zurück, damit das
 Piece am gezeichneten Feld klebt.
