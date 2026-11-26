@@ -165,7 +165,7 @@ Absatz als eigenen Block an, misst ihn in einer A4-Kopie und verteilt die
 Blöcke so, dass keine Seite überläuft. Eine Überschrift bleibt dabei nie
 allein am Seitenfuß stehen. Dadurch trägt **jede** Seite ihre eigene Kopfzeile
 (Logo, „Clockwork vs Chaos", Szenariotitel) und Fußzeile („Scenario dossier ·
-v1.2.0", Seitenzahl `03 / 05`).
+v1.3.0", Seitenzahl `03 / 05`).
 
 Die Karte ist mit Koordinaten (A–E, 1–5) versehen, damit sich Felder in den
 Regeln eindeutig ansprechen lassen. Darunter steht die **Kompassrose** mit dem
@@ -222,7 +222,7 @@ Löschen genügt ein Klick auf irgendeine belegte Zelle.
   "format": "clockwork-scenario",
   "version": 3,
   "generator": "clockwork/plate-foundry",
-  "generatorVersion": "1.2.0",
+  "generatorVersion": "1.3.0",
   "title": "Ember Line 04",
   "author": "…",
   "objective": "…",
@@ -233,7 +233,7 @@ Löschen genügt ein Klick auf irgendeine belegte Zelle.
   "compass": 1,
   "board": [
     { "tileId": "T3", "rot": 1, "face": "back",
-      "pieces": [{ "type": "rig", "x": 2, "y": 1, "rot": 0 }] },
+      "pieces": [{ "type": "minion-3", "x": 2, "y": 1, "rot": 0 }] },
     null
   ]
 }
@@ -247,15 +247,41 @@ Jedes Piece trägt ein eigenes `rot`: 0 = wie gezeichnet, 1–3 = auf der Stelle
 gedreht. Bei einem 3 × 6-Panel tauschen `w` und `h` dabei die Rolle, das Piece
 belegt also bei ungeradem `rot` 6 × 3 Zellen.
 
+## Alte `.mvm`-Dateien
+
+Dateien des Original-Werkzeugs (S.C.R.A.P.-Tool, `"format": "mvm-scenario"`)
+laden direkt über **Load** — die Dateiendung `.mvm` ist im Dateidialog
+freigegeben. Der Editor erkennt das Format und rechnet beim Öffnen um:
+
+| Original | Hier |
+| --- | --- |
+| Platten-IDs `"1"`–`"5"` | `T1`–`T5` |
+| `back: true` | `face: "back"` |
+| `position` 0–24 (zeilenweise) | Index in `board` |
+| Marker-`position` im **ungedrehten Anzeigerahmen** | Zellkoordinaten **plattenlokal** |
+| Marker-`rotate` inklusive Plattendrehung | eigenes `rot` ohne Plattendrehung |
+| `rules.*.html` (Rich Text) | Klartext, je `<p>` ein Absatz |
+
+Der zweite Punkt ist der knifflige: das Original speichert Marker in dem Rahmen,
+in dem die Platte *angezeigt* wird, und verschiebt sie beim Drehen der Platte
+mit (`x′ = 6 − y − h`). Hier wird diese Drehung rückwärts gerechnet
+(`mvmToPlateLocal()`), damit Marker an derselben Stelle **und** in derselben
+Blickrichtung landen wie im Original.
+
+Unbekannte Platten-IDs und Marker-Typen werden übersprungen und im Hinweis nach
+dem Laden gezählt; die üblichen Vorratsgrenzen gelten auch hier. Das
+Setup-Bild, der Kompass und die Abschnittsschalter (`active`) werden übernommen,
+die Themen-Chips der Special Rules aus dem Text abgeleitet.
+
 ## Version
 
 Die Software trägt eine Version, die an drei Stellen auftaucht:
 
 | Ort | Beispiel |
 | --- | --- |
-| Kopfleiste des Editors | `Level generator for a cooperative board game · v1.2.0` |
-| Fußzeile jeder Dossier-Seite | `Scenario dossier · v1.2.0` |
-| Exportierte JSON | `"generatorVersion": "1.2.0"` |
+| Kopfleiste des Editors | `Level generator for a cooperative board game · v1.3.0` |
+| Fußzeile jeder Dossier-Seite | `Scenario dossier · v1.3.0` |
+| Exportierte JSON | `"generatorVersion": "1.3.0"` |
 
 Sie steht als einzelne Konstante in `js/tiles.js` (`PlateFoundry.VERSION`) und
 wird von dort gelesen — für eine neue Ausgabe genügt es, diese eine Zeile zu

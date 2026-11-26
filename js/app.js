@@ -1318,8 +1318,171 @@
     };
   }
 
+  /* ------------------------------------------------- legacy .mvm files -- */
+
+  /* Scenarios saved by the original S.C.R.A.P. tool ("mvm-scenario") are read
+     directly, so old mission files keep working. Two things differ from our
+     model: the plate ids are plain numbers, and marker positions are stored in
+     the unrotated frame of the tile slot - the old editor moves them whenever a
+     plate is turned. We store plate-local, so that rotation is undone here. */
+
+  var MVM_SLUGS = {
+    school: 'school',
+    lava: 'lava',
+    gear: 'gear',
+    bomb: 'bomb',
+    tape: 'tape',
+    shard: 'shard',
+    'minion-1': 'minion-1',
+    'minion-2': 'minion-2',
+    'minion-3': 'minion-3',
+    minion1: 'minion-1',
+    minion2: 'minion-2',
+    minion3: 'minion-3'
+  };
+
+  /* Counter-clockwise step, so a marker stored in the display frame comes back
+     to plate-local coordinates. The footprint rotates with it. */
+  function mvmToPlateLocal(pos, w, h, plateRot) {
+    var x = pos[0] | 0;
+    var y = pos[1] | 0;
+    var steps = ((plateRot % 4) + 4) % 4;
+    for (var i = 0; i < steps; i++) {
+      var nx = y;
+      var ny = SW.GRID - x - w;
+      x = nx;
+      y = ny;
+      var t = w;
+      w = h;
+      h = t;
+    }
+    return [x, y];
+  }
+
+  /* The old editor stores rich text. Our fields are plain text: one paragraph
+     per <p>, blank line between them, tags dropped. */
+  function mvmText(markup) {
+    if (typeof markup !== 'string' || !markup) return '';
+    var box = document.createElement('div');
+    var blocks = markup.match(/<p[^>]*>[\s\S]*?<\/p>/gi);
+    var lines = [];
+
+    /* A div parses the markup, so textContent gives clean text with entities
+       decoded; a textarea would keep the tags as literal characters. */
+    function plain(html) {
+      box.innerHTML = String(html)
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|li)>/gi, '\n');
+      return (box.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    if (!blocks) {
+      return plain(markup);
+    }
+
+    blocks.forEach(function (block) {
+      var text = plain(block.replace(/^<p[^>]*>/i, '').replace(/<\/p>$/i, ''));
+      if (text) lines.push(text);
+    });
+    return lines.join('\n\n');
+  }
+
+  function mvmTopics(text) {
+    var low = String(text || '').toLowerCase();
+    var found = [];
+    if (low.indexOf('bomb') >= 0 || low.indexOf('bombe') >= 0) found.push('Bomb');
+    if (low.indexOf('boss') >= 0) found.push('Boss');
+    if (/school|schule/.test(low)) found.push('Flame Wall/School');
+    if (/crystal|kristall/.test(low)) found.push('Shards/Tokens');
+    if (/spike wall|stachelmauer/.test(low)) {
+      found.push('Hazards (Spike Walls, Lava Tiles, Rune Gates)');
+    }
+    return found;
+  }
+
+  function convertMvm(data) {
+    var map = data.map || {};
+    if (!Array.isArray(map.tiles)) throw new Error('Not an .mvm scenario.');
+    var rules = data.rules || {};
+    var board = new Array(BOARD * BOARD).fill(null);
+    var byTileId = {};
+    var unknown = 0;
+
+    (map.tiles || []).forEach(function (tile) {
+      if (!tile || typeof tile.position !== 'number' || tile.position < 0) return;
+      if (tile.position >= board.length) return;
+      var id = 'T' + String(tile.id).replace(/^T/, '');
+      if (!SW.tileById(id) || byTileId[tile.id]) { unknown += 1; return; }
+      var rec = {
+        tileId: id,
+        rot: ((tile.rotate | 0) % 4 + 4) % 4,
+        face: tile.back ? 'back' : 'front',
+        pieces: []
+      };
+      board[tile.position] = rec;
+      byTileId[tile.id] = rec;
+    });
+
+    (map.assets || []).forEach(function (asset) {
+      if (!asset || !asset.tile) return;
+      var rec = byTileId[asset.tile.id];
+      if (!rec) return;
+      var type = MVM_SLUGS[asset.slug];
+      var def = type && SW.PIECES[type];
+      if (!def) { unknown += 1; return; }
+
+      var own = ((asset.rotate | 0) % 4 + 4) % 4;
+      var w = (own % 2) ? def.h : def.w;
+      var h = (own % 2) ? def.w : def.h;
+      var pos = mvmToPlateLocal(asset.position || [0, 0], w, h, rec.rot);
+      var rot = (own - rec.rot + 4) % 4;
+      var fw = (rot % 2) ? def.h : def.w;
+      var fh = (rot % 2) ? def.w : def.h;
+
+      rec.pieces.push({
+        type: type,
+        x: Math.max(0, Math.min(SW.GRID - fw, pos[0])),
+        y: Math.max(0, Math.min(SW.GRID - fh, pos[1])),
+        rot: rot
+      });
+    });
+
+    var specialText = mvmText((rules.special || {}).html);
+    var otherText = mvmText((rules.other || {}).html);
+
+    return {
+      title: (data.mission && data.mission.title) || '',
+      author: (data.mission && data.mission.author) || '',
+      objective: mvmText((rules.objective || {}).html),
+      rules: mvmText(rules.rules && rules.rules.html),
+      special: {
+        on: !!(rules.special && rules.special.active),
+        text: specialText,
+        topics: mvmTopics(specialText)
+      },
+      other: {
+        on: !!(rules.other && rules.other.active),
+        text: otherText
+      },
+      image: (data.setup && typeof data.setup.image === 'string' &&
+        data.setup.image.indexOf('data:image/') === 0) ? data.setup.image : '',
+      compass: ((map.compass | 0) % 4 + 4) % 4,
+      board: board,
+      legacy: true,
+      unknown: unknown
+    };
+  }
+
   function importScenario(data) {
-    if (!data || (data.format !== 'clockwork-scenario' && data.format !== 'slickworks-scenario') || !Array.isArray(data.board)) {
+    var legacyUnknown = 0;
+
+    /* Files from the original S.C.R.A.P. tool are converted on the fly. */
+    if (data && data.format === 'mvm-scenario') {
+      data = convertMvm(data);
+      legacyUnknown = data.unknown || 0;
+    }
+
+    if (!data || (data.format !== 'clockwork-scenario' && data.format !== 'slickworks-scenario' && !data.legacy) || !Array.isArray(data.board)) {
       throw new Error('Unknown format.');
     }
     if (data.board.length !== BOARD * BOARD) {
@@ -1395,7 +1558,7 @@
     syncMetaUI();
 
     renderBoard();
-    return { dropped: dropped };
+    return { dropped: dropped, unknown: legacyUnknown };
   }
 
   /* --------------------------------------------------------------- buttons -- */
@@ -1441,12 +1604,24 @@
     var reader = new FileReader();
     reader.onload = function () {
       try {
-        var info = importScenario(JSON.parse(String(reader.result)));
-        toast(info.dropped
-          ? 'Scenario loaded — ' + info.dropped +
-            (info.dropped === 1 ? ' extra piece was' : ' extra pieces were') +
-            ' left out (box stock).'
-          : 'Scenario loaded.');
+        var parsed = JSON.parse(String(reader.result));
+        var legacy = !!(parsed && parsed.format === 'mvm-scenario');
+        var info = importScenario(parsed);
+
+        var notes = [];
+        if (info.dropped) {
+          notes.push(info.dropped + (info.dropped === 1
+            ? ' extra piece was left out (box stock)'
+            : ' extra pieces were left out (box stock)'));
+        }
+        if (info.unknown) {
+          notes.push(info.unknown + (info.unknown === 1
+            ? ' unknown entry was ignored'
+            : ' unknown entries were ignored'));
+        }
+
+        toast((legacy ? 'Old .mvm converted' : 'Scenario loaded') +
+          (notes.length ? ' — ' + notes.join(', ') : '') + '.');
       } catch (error) {
         toast('Load failed: ' + error.message);
       }
