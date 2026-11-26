@@ -690,6 +690,12 @@ body::before {
 .sw-green { background: var(--green); }
 .sw-blue { background: var(--blue); }
 .sw-crystal { background: var(--crystal); }
+.sw-energy {
+  border-radius: 7px;
+  background: linear-gradient(90deg, #ff5533 0 25%, #ffa726 25% 50%,
+    #63e04b 50% 75%, #9b8bff 75% 100%);
+  box-shadow: 0 0 6px rgba(255, 160, 60, .55);
+}
 
 /* ------------------------------------------------------------ tile zoom -- */
 

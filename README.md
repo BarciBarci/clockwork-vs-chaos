@@ -30,7 +30,7 @@ Jede Platte ist **6 × 6 Zellen** groß und doppelseitig:
 | Seite | Grund | Merkmal |
 | --- | --- | --- |
 | **Front** | **grünes Gras** mit Erdflecken, Grashalmen und Steinchen | schwarze Ölfelder, farbige Felder |
-| **Back** | **hellrote Felsfläche** mit Rissen | dunkelgraue Gebirgsfelder, kräftige Lava, farbige Felder |
+| **Back** | **hellrote Felsfläche** mit glimmenden Rissen | dunkelgraue Gebirgsfelder, aufgeschmolzene Lavaseen, farbige Felder und **Energielinien** |
 
 Beide Gründe sind als eigene Vektorgrafik gezeichnet (`js/render.js`, Funktion
 `groundTexture`): ein Farbverlauf, ein gewundener Trampelpfad und
@@ -43,14 +43,35 @@ Zelltypen:
 | Code | Bedeutung | Darstellung |
 | --- | --- | --- |
 | `oil` | Ölfeld | **vollflächig schwarzes Quadrat** |
-| `lava` | Lava (nur Back) | oranges Feld mit glühendem Kern |
-| `rock` | Gebirgsfeld (nur Back) | dunkelgrauer Fels mit Facetten |
+| `lava` | Lava (nur Back) | zusammenhängender Lavasee: verbrannte Kruste, oranger Schmelz, ein glühender Kern pro See |
+| `rock` | Gebirgsfeld (nur Back) | Geröllkamm aus überlappenden Felsbrocken mit heller Kante, auf warmem Schatten |
 | `orange` `red` `green` `blue` | farbiges Feld | **runder Runenstein** mit farbig eingemeißelter Rune |
 | `crystal` | Brunnen | runder Steinbrunnen mit leuchtendem Wasser |
 | *(leer)* | – | Grund der Seite |
 
 Die Rune zeigt die Richtung: 0 = Nord, 1 = Ost, 2 = Süd, 3 = West. Sie dreht
 mit der Platte mit.
+
+### Energielinien (Back)
+
+Auf den Rückseiten laufen leuchtende Linien zu den Runensteinen — im Original
+die „Laser", die die Felder speisen. Sie liegen auf dem Zellraster, tragen an
+beiden Enden eine Metallfassung und haben die Farbe der Rune, die sie
+versorgen: rot, orange, grün oder blau. Die Endpunkte stehen je Platte als
+`lasers`-Liste in `js/tiles.js` (Zellkoordinaten 0–6, gemessen an der
+Plattenkunst):
+
+| Platte | Linien |
+| --- | --- |
+| T1 | keine |
+| T2 | rot, orange, grün, blau — je von der Plattenkante zur Mitte |
+| T3 | orange, senkrecht unten |
+| T4 | grün oben, blau unten |
+| T5 | rot links, orange rechts |
+
+`drawLaser()` in `js/render.js` zeichnet eine leicht zitternde Linie in drei
+Lagen (Glühen, Farbe, heller Kern) plus Funken und die Fassungen. Weil alles
+innerhalb der Drehgruppe der Platte liegt, wandern die Linien beim Drehen mit.
 
 Die Anordnungen der fünf Plattenpaare `T1`–`T5` sind aus dem Plattensatz
 übernommen, weil ein Szenario-Editor nutzlos ist, wenn er nicht zum Tisch passt.
@@ -144,7 +165,7 @@ Absatz als eigenen Block an, misst ihn in einer A4-Kopie und verteilt die
 Blöcke so, dass keine Seite überläuft. Eine Überschrift bleibt dabei nie
 allein am Seitenfuß stehen. Dadurch trägt **jede** Seite ihre eigene Kopfzeile
 (Logo, „Clockwork vs Chaos", Szenariotitel) und Fußzeile („Scenario dossier ·
-v1.1.0", Seitenzahl `03 / 05`).
+v1.2.0", Seitenzahl `03 / 05`).
 
 Die Karte ist mit Koordinaten (A–E, 1–5) versehen, damit sich Felder in den
 Regeln eindeutig ansprechen lassen. Darunter steht die **Kompassrose** mit dem
@@ -201,7 +222,7 @@ Löschen genügt ein Klick auf irgendeine belegte Zelle.
   "format": "clockwork-scenario",
   "version": 3,
   "generator": "clockwork/plate-foundry",
-  "generatorVersion": "1.1.0",
+  "generatorVersion": "1.2.0",
   "title": "Ember Line 04",
   "author": "…",
   "objective": "…",
@@ -232,9 +253,9 @@ Die Software trägt eine Version, die an drei Stellen auftaucht:
 
 | Ort | Beispiel |
 | --- | --- |
-| Kopfleiste des Editors | `Level generator for a cooperative board game · v1.1.0` |
-| Fußzeile jeder Dossier-Seite | `Scenario dossier · v1.1.0` |
-| Exportierte JSON | `"generatorVersion": "1.1.0"` |
+| Kopfleiste des Editors | `Level generator for a cooperative board game · v1.2.0` |
+| Fußzeile jeder Dossier-Seite | `Scenario dossier · v1.2.0` |
+| Exportierte JSON | `"generatorVersion": "1.2.0"` |
 
 Sie steht als einzelne Konstante in `js/tiles.js` (`PlateFoundry.VERSION`) und
 wird von dort gelesen — für eine neue Ausgabe genügt es, diese eine Zeile zu
@@ -260,6 +281,10 @@ Nicht geschätzt, sondern gemessen:
 6. **Gebirgsfelder.** Anteil blaustichiger Pixel (B ≥ R) pro Zelle; Schwelle
    0.15. Die rote Ebene ist rotstichig (B < R), die Felsformationen sind
    blaugrau — der Anteil trennt sauber (Ebene 0.00–0.11, Fels 0.15–0.60).
+7. **Energielinien.** Start- und Endpunkt jeder Linie von den Rückseiten
+   abgelesen und in Zellkoordinaten notiert (Pixel / 333 px pro Zelle), Farbe
+   über den Farbton des Lichts zugeordnet. Die Linien sind bewusst schlicht
+   nachgezeichnet, nicht nachgepixelt.
 7. **Runen-Richtung.** Pro Farbe dient eine Rune als Referenz. Für jedes Feld
    wird die Farbmaske gegen die Referenz in allen vier Drehlagen verglichen
    (IoU nach Schwerpunkt-Ausrichtung). Der beste Treffer lag bei allen 76 Runen

@@ -229,6 +229,24 @@
           '" stroke-width="0.9" stroke-opacity="0.28" stroke-linecap="round"/>');
       }
 
+      /* Fissures with a warm glow, so the back reads as cracked rock. */
+      for (i = 0; i < 3; i++) {
+        var fx = 6 + rnd() * 108;
+        var fy = 6 + rnd() * 108;
+        var fd = 'M' + fx.toFixed(1) + ' ' + fy.toFixed(1);
+        for (var fs = 0; fs < 4; fs++) {
+          fx += (rnd() - 0.5) * 22;
+          fy += (rnd() - 0.5) * 22;
+          fd += 'L' + fx.toFixed(1) + ' ' + fy.toFixed(1);
+        }
+        out.push('<path d="' + fd + '" fill="none" stroke="#5a2312" stroke-width="2.2"' +
+          ' stroke-opacity="0.35" stroke-linecap="round" stroke-linejoin="round"/>');
+        out.push('<path d="' + fd + '" fill="none" stroke="#ff6a12" stroke-width="1.1"' +
+          ' stroke-opacity="0.34" stroke-linecap="round" stroke-linejoin="round"/>');
+        out.push('<path d="' + fd + '" fill="none" stroke="#ffc04a" stroke-width="0.45"' +
+          ' stroke-opacity="0.4" stroke-linecap="round" stroke-linejoin="round"/>');
+      }
+
       for (i = 0; i < 3; i++) {
         out.push(pebble(10 + rnd() * 100, 10 + rnd() * 100, 1.4 + rnd() * 1.2, pal.stone));
       }
@@ -418,41 +436,272 @@
       '<circle cx="' + (cx + 2.6) + '" cy="' + (cy + 1.1) + '" r="0.6" fill="#9ce9ff" fill-opacity="0.6"/>';
   }
 
-  function drawCell(cell, x, y) {
+  /* -------------------------------------------------------- energy lines -- */
+
+  /* The backs of the plates carry glowing lines that feed the rune stones.
+     Colours match the four field colours; the metal pucks sit on the grid. */
+  var LASER = {
+    red: { glow: '#ff2d12', hot: '#ff5a36', core: '#ffe3d8' },
+    orange: { glow: '#ff7a00', hot: '#ffa726', core: '#fff1c8' },
+    green: { glow: '#2ad13a', hot: '#63e04b', core: '#e6ffd9' },
+    blue: { glow: '#6d5bff', hot: '#9b8bff', core: '#efebff' }
+  };
+
+  function laserPuck(x, y, pal) {
+    return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2.7"' +
+        ' fill="#3d4650" stroke="#1d242b" stroke-width="0.6"/>' +
+      '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.8" fill="#8b96a1"/>' +
+      '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.15" fill="' + pal.hot + '"/>' +
+      '<circle cx="' + (x - 0.5).toFixed(1) + '" cy="' + (y - 0.6).toFixed(1) + '" r="0.5"' +
+        ' fill="#ffffff" fill-opacity="0.85"/>';
+  }
+
+  function laserPath(beam, seed) {
+    var rnd = seeded(seed);
+    var ax = beam.from[0] * CELL;
+    var ay = beam.from[1] * CELL;
+    var bx = beam.to[0] * CELL;
+    var by = beam.to[1] * CELL;
+    var dx = bx - ax;
+    var dy = by - ay;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    /* Unit normal, so the line can wander sideways without leaving the axis. */
+    var nx = -dy / len;
+    var ny = dx / len;
+    var steps = Math.max(5, Math.round(len / 3.6));
+    var pts = [];
+    for (var i = 0; i <= steps; i++) {
+      var t = i / steps;
+      var off = (i === 0 || i === steps) ? 0 : (rnd() - 0.5) * 2.4;
+      pts.push([ax + dx * t + nx * off, ay + dy * t + ny * off]);
+    }
+    return pts;
+  }
+
+  function drawLaser(beam, seed) {
+    var pal = LASER[beam.colour] || LASER.orange;
+    var pts = laserPath(beam, seed);
+    var d = 'M' + pts.map(function (p) {
+      return p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    }).join('L');
+
+    var out = [];
+    out.push('<path d="' + d + '" fill="none" stroke="' + pal.glow + '" stroke-width="4.6"' +
+      ' stroke-opacity="0.16" stroke-linecap="round" stroke-linejoin="round"/>');
+    out.push('<path d="' + d + '" fill="none" stroke="' + pal.glow + '" stroke-width="2.6"' +
+      ' stroke-opacity="0.32" stroke-linecap="round" stroke-linejoin="round"/>');
+    out.push('<path d="' + d + '" fill="none" stroke="' + pal.hot + '" stroke-width="1.35"' +
+      ' stroke-opacity="0.92" stroke-linecap="round" stroke-linejoin="round"/>');
+    out.push('<path d="' + d + '" fill="none" stroke="' + pal.core + '" stroke-width="0.45"' +
+      ' stroke-opacity="0.95" stroke-linecap="round" stroke-linejoin="round"/>');
+
+    /* Small sparks jumping off the line. */
+    var rnd = seeded(seed + 77);
+    for (var i = 1; i < pts.length - 1; i++) {
+      if (rnd() > 0.45) continue;
+      var p = pts[i];
+      var a = (rnd() - 0.5) * 2.6;
+      out.push('<path d="M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) +
+        'l' + (Math.cos(a) * 2.2).toFixed(1) + ' ' + (Math.sin(a) * 2.2).toFixed(1) + '"' +
+        ' stroke="' + pal.core + '" stroke-width="0.4" stroke-opacity="0.75"' +
+        ' stroke-linecap="round"/>');
+    }
+
+    out.push(laserPuck(beam.from[0] * CELL, beam.from[1] * CELL, pal));
+    out.push(laserPuck(beam.to[0] * CELL, beam.to[1] * CELL, pal));
+
+    return '<g class="laser">' + out.join('') + '</g>';
+  }
+
+  /* Irregular outline around a point; used for shadow blobs and molten pools
+     so nothing reads as a plain rectangle. */
+  function jagged(cx, cy, radius, rnd, points, squash) {
+    points = points || 9;
+    squash = squash || 1;
+    var pts = [];
+    for (var i = 0; i < points; i++) {
+      var ang = -Math.PI / 2 + i * Math.PI * 2 / points + (rnd() - 0.5) * 0.3;
+      var r = radius * (0.82 + rnd() * 0.34);
+      pts.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r * squash]);
+    }
+    return 'M' + pts.map(function (pt) {
+      return pt[0].toFixed(1) + ' ' + pt[1].toFixed(1);
+    }).join('L') + 'Z';
+  }
+
+  /* Connected lava cells form one pool: single bright core per pool, cooling
+     crust chips at the rims. Cells are 4-connected, so diagonal touches stay
+     separate, which keeps the outlines irregular. */
+  function lavaClusters(grid) {
+    var seen = [];
+    var clusters = [];
+    for (var y = 0; y < GRID; y++) {
+      seen.push([]);
+      for (var x = 0; x < GRID; x++) seen[y].push(false);
+    }
+
+    for (y = 0; y < GRID; y++) {
+      for (x = 0; x < GRID; x++) {
+        if (grid[y][x] !== 'lava' || seen[y][x]) continue;
+        var cells = [];
+        var stack = [[x, y]];
+        seen[y][x] = true;
+        while (stack.length) {
+          var c = stack.pop();
+          cells.push(c);
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+            var nx2 = c[0] + d[0];
+            var ny2 = c[1] + d[1];
+            if (nx2 < 0 || ny2 < 0 || nx2 >= GRID || ny2 >= GRID) return;
+            if (seen[ny2][nx2] || grid[ny2][nx2] !== 'lava') return;
+            seen[ny2][nx2] = true;
+            stack.push([nx2, ny2]);
+          });
+        }
+        clusters.push(cells);
+      }
+    }
+    return clusters;
+  }
+
+  function drawLavaPools(grid, face) {
+    var rnd = seeded(hash(JSON.stringify(grid.map(function (row) {
+      return row.map(function (c) { return c === 'lava' ? 'l' : '.'; }).join('');
+    }).join(''))));
+    var out = [];
+    var clusters = lavaClusters(grid);
+    var crust = face === 'back' ? '#5b1907' : '#6d1f04';
+    var lava = [];
+    clusters.forEach(function (cells) { lava = lava.concat(cells); });
+
+    /* Burnt rim under the whole pool area, then two passes of molten blobs so
+       overlapping cells merge without one covering another's highlight. */
+    lava.forEach(function (c) {
+      out.push('<rect x="' + (c[0] * CELL) + '" y="' + (c[1] * CELL) + '" width="' + CELL +
+        '" height="' + CELL + '" fill="' + crust + '"/>');
+    });
+    lava.forEach(function (c) {
+      out.push('<path d="' + jagged((c[0] + 0.5) * CELL, (c[1] + 0.5) * CELL, CELL * 0.63,
+        seeded(c[0] * 53 + c[1] * 19 + 11), 9) + '" fill="#d8420a"/>');
+    });
+    lava.forEach(function (c) {
+      out.push('<path d="' + jagged((c[0] + 0.5) * CELL, (c[1] + 0.5) * CELL, CELL * 0.55,
+        seeded(c[0] * 71 + c[1] * 23 + 5), 9) + '" fill="#f2590c"/>');
+    });
+
+    /* Solid body under the blobs, so a multi-cell pool has no star-shaped gap
+       in the middle. */
+    clusters.forEach(function (cells) {
+      var x0 = GRID;
+      var y0 = GRID;
+      var x1 = 0;
+      var y1 = 0;
+      cells.forEach(function (c) {
+        x0 = Math.min(x0, c[0]);
+        y0 = Math.min(y0, c[1]);
+        x1 = Math.max(x1, c[0]);
+        y1 = Math.max(y1, c[1]);
+      });
+      var bx = x0 * CELL;
+      var by = y0 * CELL;
+      var bw = (x1 - x0 + 1) * CELL;
+      var bh = (y1 - y0 + 1) * CELL;
+      out.push('<rect x="' + (bx + 0.6) + '" y="' + (by + 0.6) + '" width="' + (bw - 1.2) +
+        '" height="' + (bh - 1.2) + '" rx="' + (CELL * 0.4) + '" fill="#d8420a"/>');
+      out.push('<rect x="' + (bx + 2.2) + '" y="' + (by + 2.2) + '" width="' + (bw - 4.4) +
+        '" height="' + (bh - 4.4) + '" rx="' + (CELL * 0.34) + '" fill="#f2590c"/>');
+    });
+
+    clusters.forEach(function (cells, ci) {
+      var sumX = 0;
+      var sumY = 0;
+      cells.forEach(function (c) {
+        sumX += (c[0] + 0.5) * CELL;
+        sumY += (c[1] + 0.5) * CELL;
+      });
+      var mx = sumX / cells.length;
+      var my = sumY / cells.length;
+      var spread = Math.min(6.2, 2.6 + cells.length * 1.05);
+
+      out.push('<ellipse cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) +
+        '" rx="' + (spread + 3).toFixed(1) + '" ry="' + (spread + 2.4).toFixed(1) +
+        '" fill="#ff9a1e" fill-opacity="0.7"/>');
+      out.push('<ellipse cx="' + (mx - 0.6).toFixed(1) + '" cy="' + (my - 0.5).toFixed(1) +
+        '" rx="' + spread.toFixed(1) + '" ry="' + (spread * 0.86).toFixed(1) +
+        '" fill="#ffc03a"/>');
+      out.push('<ellipse cx="' + (mx - 1.1).toFixed(1) + '" cy="' + (my - 0.9).toFixed(1) +
+        '" rx="' + (spread * 0.5).toFixed(1) + '" ry="' + (spread * 0.38).toFixed(1) +
+        '" fill="#fff0b0"/>');
+
+      /* Cooling crust chips sit on the rim of the pool, not in its core. */
+      cells.forEach(function (c, ci2) {
+        var r = seeded(ci * 31 + ci2 * 7 + 3);
+        var edge = c[0] === 0 || c[1] === 0 || c[0] === GRID - 1 || c[1] === GRID - 1;
+        var n = edge ? 3 : 2;
+        for (var k = 0; k < n; k++) {
+          var px = (c[0] + 0.15 + r() * 0.7) * CELL;
+          var py = (c[1] + 0.15 + r() * 0.7) * CELL;
+          var dx = px - mx;
+          var dy = py - my;
+          if (Math.sqrt(dx * dx + dy * dy) < spread * 0.55) continue;
+          out.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) +
+            '" r="' + (0.45 + r() * 0.6).toFixed(2) + '" fill="#5b1907" fill-opacity="0.8"/>');
+        }
+      });
+    });
+
+    return out.join('');
+  }
+
+  function drawCell(cell, x, y, face) {
     if (!cell) return '';
     var cx = (x + 0.5) * CELL;
     var cy = (y + 0.5) * CELL;
 
     if (cell === 'crystal') return drawWell(x, y);
 
-    if (cell === 'lava') {
-      var lx = x * CELL;
-      var ly = y * CELL;
-      return cellRect(x, y, '#e8480a') +
-        '<rect x="' + (lx + 3) + '" y="' + (ly + 3) + '" width="' + (CELL - 6) + '"' +
-        ' height="' + (CELL - 6) + '" rx="3.4" fill="#ff6a12"/>' +
-        '<rect x="' + (cx - 4.2) + '" y="' + (cy - 4.2) + '" width="8.4" height="8.4"' +
-        ' rx="2.2" fill="#ffc03a"/>' +
-        '<rect x="' + (cx - 2.2) + '" y="' + (cy - 2.2) + '" width="4.4" height="4.4"' +
-        ' rx="1.2" fill="#ffe89a"/>' +
-        '<circle cx="' + (lx + 5.5) + '" cy="' + (ly + 5.5) + '" r="1.1" fill="#7c2405" fill-opacity="0.55"/>' +
-        '<circle cx="' + (lx + CELL - 5) + '" cy="' + (ly + CELL - 6) + '" r="0.9" fill="#7c2405" fill-opacity="0.5"/>';
-    }
+    /* Lava is drawn as a whole pool, see drawLavaPools(). */
+    if (cell === 'lava') return '';
 
     if (cell === 'rock') {
+      /* A crag of overlapping boulders, so neighbouring rock cells read as one
+         ridge. Tones: dark body, mid body, light lit edge. */
       var rx = x * CELL;
       var ry = y * CELL;
-      var base = ry + CELL - 4;
-      return cellRect(x, y, '#454f59') +
-        '<path d="M' + (rx + 3.5) + ' ' + base +
-          'L' + (rx + CELL * 0.42) + ' ' + (ry + 4.5) +
-          'L' + (rx + CELL - 3) + ' ' + base + 'Z" fill="#5b6874"/>' +
-        '<path d="M' + (rx + CELL * 0.42) + ' ' + (ry + 4.5) +
-          'L' + (rx + CELL * 0.62) + ' ' + (ry + 9) +
-          'L' + (rx + CELL * 0.30) + ' ' + (ry + 10) + 'Z" fill="#7e8c99"/>' +
-        '<path d="M' + (rx + 4) + ' ' + (ry + CELL - 6.5) +
-          'L' + (rx + CELL * 0.3) + ' ' + (ry + CELL * 0.55) + '"' +
-          ' stroke="#2f373f" stroke-width="1.1" stroke-opacity="0.7" fill="none"/>';
+      var rr = seeded(x * 91 + y * 17 + 3);
+      var boulders = [
+        [0.30, 0.70, 0.33], [0.68, 0.74, 0.30], [0.50, 0.40, 0.30],
+        [0.19, 0.36, 0.21], [0.81, 0.38, 0.22]
+      ];
+      var tone = [['#55616d', '#9fb0bd'], ['#495460', '#8b98a4'], ['#64717d', '#aebbc7']];
+      var crag = ['<path d="' + jagged(rx + CELL / 2, ry + CELL / 2, CELL * 0.74,
+        seeded(x * 13 + y * 29 + 7), 10) + '" fill="#6b2e22" fill-opacity="0.4"/>'];
+
+      boulders.forEach(function (spot, k) {
+        var cxp = rx + (spot[0] + (rr() - 0.5) * 0.07) * CELL;
+        var cyp = ry + (spot[1] + (rr() - 0.5) * 0.07) * CELL;
+        var rad = spot[2] * CELL * (0.92 + rr() * 0.22);
+        var pts = [];
+        for (var a = 0; a < 5; a++) {
+          var ang = -Math.PI / 2 + a * Math.PI * 2 / 5 + (rr() - 0.5) * 0.3;
+          var r2 = rad * (0.74 + rr() * 0.42);
+          pts.push([cxp + Math.cos(ang) * r2, cyp + Math.sin(ang) * r2 * 0.92]);
+        }
+        var poly = pts.map(function (pt) {
+          return pt[0].toFixed(1) + ' ' + pt[1].toFixed(1);
+        }).join('L');
+        var t = tone[k % tone.length];
+
+        crag.push('<path d="M' + poly + 'Z" fill="' + t[0] +
+          '" stroke="#1d242b" stroke-width="0.7" stroke-linejoin="round"/>');
+        crag.push('<path d="M' + pts[4][0].toFixed(1) + ' ' + pts[4][1].toFixed(1) +
+          'L' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1) +
+          'L' + pts[1][0].toFixed(1) + ' ' + pts[1][1].toFixed(1) + '"' +
+          ' fill="none" stroke="' + t[1] + '" stroke-width="0.9" stroke-opacity="0.6"' +
+          ' stroke-linejoin="round"/>');
+      });
+
+      return crag.join('');
     }
 
     if (cell === 'oil') return cellRect(x, y, '#000000');
@@ -476,9 +725,22 @@
 
     body.push(groundTexture(face, hash(tile.id + face)));
 
+    var hasLava = false;
     for (var y = 0; y < GRID; y++) {
       for (var x = 0; x < GRID; x++) {
-        body.push(drawCell(grid[y][x], x, y));
+        if (grid[y][x] === 'lava') { hasLava = true; continue; }
+        body.push(drawCell(grid[y][x], x, y, face));
+      }
+    }
+
+    /* Lava last, so a pool can overrun the ground beside it. */
+    if (hasLava) body.push(drawLavaPools(grid, face));
+
+    /* Energy lines feed the rune stones on the back of a plate. They run along
+       the grid, so they sit on top of the ground but under the pieces. */
+    if (face === 'back' && tile.lasers) {
+      for (var li = 0; li < tile.lasers.length; li++) {
+        body.push(drawLaser(tile.lasers[li], hash(tile.id + 'laser' + li)));
       }
     }
 

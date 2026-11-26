@@ -72,7 +72,15 @@
         [],
         [],
         [[2, 0], [3, 0], [3, 1], [2, 4], [3, 4], [2, 5]]
-      )
+      ),
+      /* Energy lines on the back face, in cell units: from / to are points on
+         the plate grid (0..6), the colour matches the rune they feed. */
+      lasers: [
+        { colour: 'red', from: [0, 2], to: [2.2, 2] },
+        { colour: 'orange', from: [3.8, 2], to: [6, 2] },
+        { colour: 'green', from: [0, 4], to: [2.2, 4] },
+        { colour: 'blue', from: [3.8, 4], to: [6, 4] }
+      ]
     },
     {
       id: 'T3',
@@ -89,7 +97,10 @@
         [],
         [[2, 0], [3, 0]],
         [[2, 1], [3, 1], [3, 3]]
-      )
+      ),
+      lasers: [
+        { colour: 'orange', from: [3, 3.9], to: [3, 5.9] }
+      ]
     },
     {
       id: 'T4',
@@ -106,7 +117,11 @@
         [],
         [[2, 2], [2, 3]],
         [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2], [5, 3], [5, 4]]
-      )
+      ),
+      lasers: [
+        { colour: 'green', from: [4, 0.2], to: [4, 1.8] },
+        { colour: 'blue', from: [2, 3.6], to: [2, 5.8] }
+      ]
     },
     {
       id: 'T5',
@@ -124,7 +139,11 @@
         [],
         [[2, 2], [3, 2], [2, 3], [3, 3]],
         [[1, 2], [4, 2], [4, 3], [1, 3]]
-      )
+      ),
+      lasers: [
+        { colour: 'red', from: [0, 3], to: [1.2, 3] },
+        { colour: 'orange', from: [4.8, 3], to: [6, 3] }
+      ]
     }
   ];
 
@@ -174,7 +193,7 @@
   };
 
   global.PlateFoundry = {
-    VERSION: '1.1.0',
+    VERSION: '1.2.0',
     GRID: GRID,
     TILES: TILES,
     CELLS: CELLS,
