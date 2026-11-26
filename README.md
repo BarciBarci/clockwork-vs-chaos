@@ -165,7 +165,7 @@ Absatz als eigenen Block an, misst ihn in einer A4-Kopie und verteilt die
 Blöcke so, dass keine Seite überläuft. Eine Überschrift bleibt dabei nie
 allein am Seitenfuß stehen. Dadurch trägt **jede** Seite ihre eigene Kopfzeile
 (Logo, „Clockwork vs Chaos", Szenariotitel) und Fußzeile („Scenario dossier ·
-v1.3.0", Seitenzahl `03 / 05`).
+v1.4.0", Seitenzahl `03 / 05`).
 
 Die Karte ist mit Koordinaten (A–E, 1–5) versehen, damit sich Felder in den
 Regeln eindeutig ansprechen lassen. Darunter steht die **Kompassrose** mit dem
@@ -222,7 +222,7 @@ Löschen genügt ein Klick auf irgendeine belegte Zelle.
   "format": "clockwork-scenario",
   "version": 3,
   "generator": "clockwork/plate-foundry",
-  "generatorVersion": "1.3.0",
+  "generatorVersion": "1.4.0",
   "title": "Ember Line 04",
   "author": "…",
   "objective": "…",
@@ -247,11 +247,12 @@ Jedes Piece trägt ein eigenes `rot`: 0 = wie gezeichnet, 1–3 = auf der Stelle
 gedreht. Bei einem 3 × 6-Panel tauschen `w` und `h` dabei die Rolle, das Piece
 belegt also bei ungeradem `rot` 6 × 3 Zellen.
 
-## Alte `.mvm`-Dateien
+## `.mvm`-Dateien des Original-Werkzeugs
 
-Dateien des Original-Werkzeugs (S.C.R.A.P.-Tool, `"format": "mvm-scenario"`)
-laden direkt über **Load** — die Dateiendung `.mvm` ist im Dateidialog
-freigegeben. Der Editor erkennt das Format und rechnet beim Öffnen um:
+Das Original (S.C.R.A.P.-Tool) speichert `"format": "mvm-scenario"`. Beides
+geht direkt im Editor: **Load** liest solche Dateien (Endung `.mvm` ist im
+Dateidialog freigegeben), **Save .mvm** schreibt sie. Beim Lesen wird
+umgerechnet:
 
 | Original | Hier |
 | --- | --- |
@@ -273,15 +274,34 @@ dem Laden gezählt; die üblichen Vorratsgrenzen gelten auch hier. Das
 Setup-Bild, der Kompass und die Abschnittsschalter (`active`) werden übernommen,
 die Themen-Chips der Special Rules aus dem Text abgeleitet.
 
+### Was „Save .mvm“ schreibt
+
+- **`map.tiles`**: immer fünf Einträge, nicht platzierte Platten mit
+  `position: -1` — so wie das Original seinen Vorrat speichert.
+- **`map.assets`**: je Marker `slug`, `name`, `layer`, `listStyles`,
+  `thumbImg`, `mapImg` und die Belegungsmatrix (`views` bei den 3 × 6-Panels,
+  sonst `dimensions` + `matrix`) — wörtlich aus dem ausgelieferten Editor
+  übernommen, damit die Datei dort ohne fehlende Teile aufgeht. Position und
+  Drehung sind die Rückrechnung von `mvmToPlateLocal()`.
+- **`rules.*`**: `active`, `html` (Absätze als `<p>`, Zeilenumbrüche als
+  `<br>`) **und** `raw` als Draft.js-Content-State (ein Block je Zeile), weil
+  das Original damit editiert und `raw` beim Laden bevorzugt.
+- **`mission`, `map.compass`, `setup.image`** unverändert aus dem Szenario.
+
+Die Rückrichtung ist geprüft: Ein Szenario, aus einer `.mvm` geladen und wieder
+als `.mvm` gespeichert, ergibt dieselben Platteneinträge und denselben Satz
+Marker (Position, Drehung, Layer) wie die Originaldatei — und das
+Original-Werkzeug öffnet die Datei und zeigt dieselbe Karte.
+
 ## Version
 
 Die Software trägt eine Version, die an drei Stellen auftaucht:
 
 | Ort | Beispiel |
 | --- | --- |
-| Kopfleiste des Editors | `Level generator for a cooperative board game · v1.3.0` |
-| Fußzeile jeder Dossier-Seite | `Scenario dossier · v1.3.0` |
-| Exportierte JSON | `"generatorVersion": "1.3.0"` |
+| Kopfleiste des Editors | `Level generator for a cooperative board game · v1.4.0` |
+| Fußzeile jeder Dossier-Seite | `Scenario dossier · v1.4.0` |
+| Exportierte JSON | `"generatorVersion": "1.4.0"` |
 
 Sie steht als einzelne Konstante in `js/tiles.js` (`PlateFoundry.VERSION`) und
 wird von dort gelesen — für eine neue Ausgabe genügt es, diese eine Zeile zu

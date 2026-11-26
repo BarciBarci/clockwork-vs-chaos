@@ -1283,6 +1283,141 @@
     syncImage();
   }
 
+  /* -------------------------------------------------- .mvm for the old tool -- */
+
+  function textToHtml(text) {
+    var body = String(text || '').trim();
+    if (!body) return '';
+    return body.split(/\n{2,}/).map(function (block) {
+      return '<p>' + block
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br>') + '</p>';
+    }).join('');
+  }
+
+  /* The old editor edits with Draft.js, so it reads a raw content state. One
+     block per line keeps blank lines and paragraphs intact. */
+  function textToRaw(text) {
+    var body = String(text || '').replace(/\r\n/g, '\n').trim();
+    var lines = body ? body.split('\n') : [''];
+    return {
+      blocks: lines.map(function (line, i) {
+        return {
+          key: 'b' + i,
+          text: line,
+          type: 'unstyled',
+          depth: 0,
+          inlineStyleRanges: [],
+          entityRanges: [],
+          data: {}
+        };
+      }),
+      entityMap: {}
+    };
+  }
+
+  function mvmField(text, on) {
+    return { active: !!on, html: textToHtml(text), raw: textToRaw(text) };
+  }
+
+  /* Scenario in the shape the original S.C.R.A.P. tool saves and loads. */
+  function exportMvm() {
+    var placed = {};
+    state.board.forEach(function (rec, index) {
+      if (rec) placed[rec.tileId] = { rec: rec, index: index };
+    });
+
+    var tiles = [];
+    for (var n = 1; n <= SW.TILES.length; n++) {
+      var hit = placed['T' + n];
+      tiles.push({
+        id: String(n),
+        back: hit ? hit.rec.face === 'back' : false,
+        position: hit ? hit.index : -1,
+        rotate: hit ? hit.rec.rot : 0
+      });
+    }
+
+    var tileById = {};
+    tiles.forEach(function (tile) { tileById['T' + tile.id] = tile; });
+
+    var assets = [];
+    var nextId = Date.now();
+
+    state.board.forEach(function (rec) {
+      if (!rec) return;
+      var tile = tileById[rec.tileId];
+      if (!tile) return;
+
+      rec.pieces.forEach(function (piece) {
+        var meta = MVM_ASSETS[piece.type];
+        if (!meta) return;
+
+        var spot = mvmFromPlateLocal(piece, rec.rot);
+        var asset = {
+          listStyles: meta.listStyles,
+          slug: piece.type,
+          name: meta.name,
+          thumbImg: meta.thumbImg,
+          mapImg: meta.mapImg,
+          layer: meta.layer,
+          position: spot.position,
+          rotate: spot.rotate
+        };
+        if (meta.views) asset.views = meta.views;
+        else {
+          asset.dimensions = meta.dimensions;
+          asset.matrix = meta.matrix;
+        }
+        asset.id = ++nextId;
+        asset.tile = tile;
+        assets.push(asset);
+      });
+    });
+
+    return {
+      format: 'mvm-scenario',
+      version: 1,
+      generator: 'Clockwork vs Chaos ' + SW.VERSION + ' (.mvm export)',
+      savedAt: new Date().toISOString(),
+      mission: {
+        title: state.meta.title.trim(),
+        author: state.meta.author.trim()
+      },
+      map: {
+        tiles: tiles,
+        assets: assets,
+        compass: state.compass
+      },
+      rules: {
+        objective: mvmField(state.meta.objective, state.meta.objective.trim().length > 0),
+        rules: mvmField(state.meta.rules, state.meta.rules.trim().length > 0),
+        special: mvmField(state.meta.special.text, state.meta.special.on),
+        other: mvmField(state.meta.other.text, state.meta.other.on)
+      },
+      setup: { image: state.meta.image || '' }
+    };
+  }
+
+  function scenarioName() {
+    return (state.meta.title || 'clockwork-scenario')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+
+  function download(name, text) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
   function exportScenario() {
     return {
       format: 'clockwork-scenario',
@@ -1341,6 +1476,67 @@
     minion3: 'minion-3'
   };
 
+  /* Metadata the original tool stores with every marker: drawer style, image
+     names and the occupancy matrix per rotation. Taken verbatim from the
+     shipped editor so an exported .mvm opens there without missing pieces. */
+  var MVM_ASSETS = {
+    school: {
+      listStyles: { top: -10, left: 7, width: 106 }, name: 'School', layer: 1,
+      thumbImg: 'asset-school-thumb.png', mapImg: 'asset-school.png',
+      views: [
+        { dimensions: [3, 6], matrix: [1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0] },
+        { dimensions: [6, 3], matrix: [1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0] },
+        { dimensions: [3, 6], matrix: [0, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1] },
+        { dimensions: [6, 3], matrix: [0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1] }
+      ]
+    },
+    lava: {
+      listStyles: { top: -10, left: 114, width: 106 }, name: 'Lava Wall', layer: 1,
+      thumbImg: 'asset-lava-thumb.png', mapImg: 'asset-lava.png',
+      views: [
+        { dimensions: [3, 6], matrix: [1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0] },
+        { dimensions: [6, 3], matrix: [1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0] },
+        { dimensions: [3, 6], matrix: [0, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1] },
+        { dimensions: [6, 3], matrix: [0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1] }
+      ]
+    },
+    gear: {
+      listStyles: { top: 376, left: 0, width: 104 }, name: 'Gear Ring', layer: 3,
+      thumbImg: 'asset-gear-thumb.png', mapImg: 'asset-gear.png',
+      dimensions: [1, 1], matrix: [1]
+    },
+    'minion-1': {
+      listStyles: { top: 178, left: 0, width: 105 }, name: 'Boss Mech', layer: 3,
+      thumbImg: 'asset-minion-1-thumb.png', mapImg: 'asset-minion-1.png',
+      dimensions: [2, 2], matrix: [1, 1, 1, 1]
+    },
+    'minion-2': {
+      listStyles: { top: 182, left: 105, width: 92 }, name: 'Minion', layer: 3,
+      thumbImg: 'asset-minion-2-thumb.png', mapImg: 'asset-minion-2.png',
+      dimensions: [1, 1], matrix: [1]
+    },
+    'minion-3': {
+      listStyles: { top: 188, left: 197, width: 111 }, name: 'Player Mech', layer: 3,
+      thumbImg: 'asset-minion-3-thumb.png', mapImg: 'asset-minion-3.png',
+      dimensions: [1, 1], matrix: [1]
+    },
+    bomb: {
+      listStyles: { top: 300, left: 130, width: 140 }, name: 'The Bomb', layer: 3,
+      thumbImg: 'asset-bomb-thumb.png', mapImg: 'asset-bomb.png',
+      dimensions: [1, 1], matrix: [1]
+    },
+    tape: {
+      listStyles: { top: 309, left: 0, width: 130 }, name: 'Goal Zone', layer: 2,
+      thumbImg: 'asset-tape-thumb.png', mapImg: 'asset-tape.png',
+      dimensions: [1, 1], matrix: [1]
+    },
+    shard: {
+      listStyles: { top: 30, left: 229, width: 86 }, name: 'Crystal Shard', layer: 3,
+      thumbImg: 'asset-shard-thumb.png', mapImg: 'asset-shard.png',
+      dimensions: [1, 1], matrix: [1]
+    }
+  };
+
   /* Counter-clockwise step, so a marker stored in the display frame comes back
      to plate-local coordinates. The footprint rotates with it. */
   function mvmToPlateLocal(pos, w, h, plateRot) {
@@ -1357,6 +1553,28 @@
       h = t;
     }
     return [x, y];
+  }
+
+  /* The reverse step: plate-local cell back to the frame the old editor shows,
+     with the plate rotation applied. */
+  function mvmFromPlateLocal(piece, plateRot) {
+    var def = SW.PIECES[piece.type];
+    var w = def.w;
+    var h = def.h;
+    if (piece.rot % 2) { var t = w; w = h; h = t; }
+
+    var x = piece.x;
+    var y = piece.y;
+    for (var step = 0; step < plateRot; step++) {
+      var nx = SW.GRID - y - h;
+      var ny = x;
+      x = nx;
+      y = ny;
+      t = w;
+      w = h;
+      h = t;
+    }
+    return { position: [x, y], rotate: (piece.rot + plateRot) % 4 };
   }
 
   /* The old editor stores rich text. Our fields are plain text: one paragraph
@@ -1580,17 +1798,11 @@
   });
 
   document.getElementById('btn-save').addEventListener('click', function () {
-    var json = JSON.stringify(exportScenario(), null, 2);
-    var blob = new Blob([json], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = (state.meta.title || 'clockwork-scenario')
-      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    download(scenarioName() + '.json', JSON.stringify(exportScenario(), null, 2));
+  });
+
+  document.getElementById('btn-mvm').addEventListener('click', function () {
+    download(scenarioName() + '.mvm', JSON.stringify(exportMvm(), null, 2));
   });
 
   document.getElementById('btn-load').addEventListener('click', function () {
