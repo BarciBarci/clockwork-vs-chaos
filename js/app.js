@@ -413,10 +413,13 @@
     return -1;
   }
 
-  /* Piece stock: the box holds one of most components, four gear rings. */
+  /* Piece stock: the box holds one of most components, four gear rings, and as
+     many minions as a mission needs. `max: null` means unlimited. */
   function pieceLimit(type) {
     var def = SW.PIECES[type];
-    return def && def.max > 0 ? def.max : 1;
+    if (!def) return 1;
+    if (def.max === null || def.max === Infinity) return Infinity;
+    return def.max > 0 ? def.max : 1;
   }
 
   function pieceUsed(type) {
@@ -453,8 +456,9 @@
     var badge = btn.querySelector('.piece-count');
     if (!badge) return;
 
-    badge.hidden = limit <= 1 || left === 0;
-    badge.textContent = String(left);
+    /* No counter for single pieces, and none for unlimited ones. */
+    badge.hidden = limit <= 1 || limit === Infinity || left === 0;
+    badge.textContent = limit === Infinity ? '' : String(left);
   }
 
   /* Centre a footprint on the cell under the cursor, clamped to the plate. */
@@ -748,6 +752,10 @@
     zoom.index = index;
     zoom.grab = null;
     zoom.sel = -1;
+    /* Always open on Move; a tool picked inside the previous tile should not
+       carry over and stamp a piece by accident. */
+    zoom.tool = null;
+    zoom.erase = false;
 
     if (state.mode === 'piece' && pieceLeft(state.pieceType) > 0) {
       zoom.tool = state.pieceType;

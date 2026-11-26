@@ -107,19 +107,26 @@ physisch begrenzt:
 
 | Piece | Stück |
 | --- | --- |
-| School, Lava Wall, Boss Mech, Minion, The Bomb, Goal Zone | 1 |
+| School, Lava Wall, Boss Mech, The Bomb, Goal Zone | 1 |
 | Gear Ring, Player Mech, Crystal Shard | 4 |
+| Minion | unbeschränkt |
 
 Der Vorrat steht in `js/tiles.js` als `max` an jedem Eintrag von `PIECES` und
-lässt sich dort in einer Zeile ändern. Bei mehreren Kopien (Gear Ring, Player
-Mech, Crystal Shard) zeigt der Knopf die Restmenge; ist sie bei 0, wird er
-abgedunkelt und mit ✓ markiert.
+lässt sich dort in einer Zeile ändern. `max: null` bedeutet **kein Limit** — so
+ist der Minion eingestellt, weil ein Szenario so viele Gegner braucht, wie die
+Mission hergibt: Der Stempel bleibt nach dem Setzen aktiv, man kann also mehrere
+hintereinander platzieren.
+
+Bei mehreren, aber begrenzten Kopien (Gear Ring, Player Mech, Crystal Shard)
+zeigt der Knopf die Restmenge; ist sie bei 0, wird er abgedunkelt und mit ✓
+markiert. Einzelstücke und unbegrenzte Pieces tragen keinen Zähler.
 
 Die Grenze gilt nicht nur beim Setzen, sondern auch beim **Laden**: Eine Datei
 aus einer älteren Fassung, aus fremder Hand oder von Hand bearbeitet kann mehr
 Pieces enthalten, als die Schachtel hergibt. `importScenario()` in `js/app.js`
 prüft jede Kopie gegen `max` und lässt Überzähliges weg; der Hinweis danach
-nennt die Anzahl.
+nennt die Anzahl. Ausgenommen sind Pieces mit `max: null` — bei Minions wird
+nichts weggelassen.
 
 Pieces werden in der Zelle platziert, auf die der Zeiger zeigt. Bei gedrehtem
 Tile rechnet der Editor die Klickposition in den Plattenraum zurück, damit das
