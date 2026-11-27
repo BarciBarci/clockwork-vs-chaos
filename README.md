@@ -18,6 +18,9 @@ sichern und als druckbares Dossier ausgeben.
 
 **Live:** https://barcibarci.github.io/clockwork-vs-chaos/
 
+**Beispiele:** [`examples/`](examples) — ein fertiges Szenario in Deutsch und
+Englisch, je als JSON und als gedrucktes Dossier (PDF).
+
 Ein lokaler Server ist nötig, weil der Editor `localStorage` als Übergabe an die
 Druckseite nutzt.
 
@@ -346,6 +349,7 @@ Nicht geschätzt, sondern gemessen:
 ├── dossier.html        Druckseite
 ├── serve.sh            lokaler Server
 ├── NOTICE              Marken- und Rechteinhaber-Hinweis
+├── examples/           Beispiel-Szenario (JSON + PDF, DE/EN)
 ├── assets/
 │   ├── logo.svg        eigenes Logo
 │   └── styles.css
